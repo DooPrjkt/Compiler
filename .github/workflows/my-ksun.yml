@@ -15,7 +15,7 @@ on:
       clang:
         description: "Versi clang"
         type: choice
-        default: "14"
+        default: "12"
         options:
           - "12"
           - "13"
@@ -28,7 +28,7 @@ on:
       lto:
         description: "Mode LTO"
         type: choice
-        default: "thin"
+        default: "default"
         options:
           - "thin"
           - "full"
@@ -104,7 +104,7 @@ jobs:
 
       - name: Clone kernel
         run: |
-          git clone --depth=1 -b ${{ inputs.branch }} \
+          git clone -b ${{ inputs.branch }} \
             https://github.com/${{ inputs.repo }}.git kernel
           $HOME/tg.sh "📥 Clone repo selesai"
           
