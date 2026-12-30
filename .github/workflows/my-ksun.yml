@@ -111,8 +111,7 @@ jobs:
       - name: Clone KSU
         run: |
          cd kernel && curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s
-         ${{ inputs.ksu }} \
-         $HOME/tg.sh "📥 Clone ksu selesai"
+         ${{ inputs.ksu }}
          
       - name: Build
         working-directory: kernel
