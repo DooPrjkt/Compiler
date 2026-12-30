@@ -1,4 +1,4 @@
-name: Build Kernel
+name: Build Kernel-ksu
 
 on:
   workflow_dispatch:
@@ -41,15 +41,14 @@ on:
         options:
           - "not"
           - "bbrplus"
-      ksun:
-        description: "KernelSU-Next"
-        type: choice
-        default: "off"
-        options:
-          - "off"
-          - "stable"
-          - "dev"
-
+      ksu:
+       description: "KSU" 
+       type: choice
+       default: "not"
+       options:
+           - "not"
+           - "yes"
+      
 env:
   TG_TOKEN: ${{ secrets.TG_TOKEN }}
   TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
@@ -73,8 +72,7 @@ jobs:
           Defconfig: ${{ inputs.defconfig }}
           Clang: ${{ inputs.clang }}
           LTO: ${{ inputs.lto }}
-          TCP: ${{ inputs.tcp_cong }}
-          KSUN: ${{ inputs.ksun }}"
+          TCP: ${{ inputs.tcp_cong }}"
 
       - name: Tambah swap
         run: |
@@ -109,17 +107,11 @@ jobs:
           git clone --depth=1 -b ${{ inputs.branch }} \
             https://github.com/${{ inputs.repo }}.git kernel
           $HOME/tg.sh "📥 Clone repo selesai"
-
-      - name: Include KernelSU-Next
-        if: inputs.ksun != 'off'
-        working-directory: kernel
+          
+      - name: Clone KSU
         run: |
-          curl -LSsf https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/dev/kernel/setup.sh -o /tmp/ksun.sh
-          bash /tmp/ksun.sh ${{ inputs.ksun }}
-          KSUVER=$(git -C KernelSU-Next describe --tags --always)
-          echo "KSUVER=$KSUVER" >> $GITHUB_ENV
-          $HOME/tg.sh "🔑 KernelSU-Next masuk: $KSUVER"
-
+         ${{ inputs.ksu }} curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s
+          
       - name: Build
         working-directory: kernel
         run: |
@@ -163,19 +155,9 @@ jobs:
             *) echo "TCP congestion: ikut defconfig" ;;
           esac
 
-          # KernelSU-Next
-          if [ "${{ inputs.ksun }}" != "off" ]; then
-            ./scripts/config --file out/.config -e KPROBES -e KSU
-            make $ARGS olddefconfig
-            if ! grep -q "^CONFIG_KSU=y" out/.config; then
-              $HOME/tg.sh "❌ CONFIG_KSU ga ke-set"
-              exit 1
-            fi
-          fi
+          grep -E "CONFIG_LTO|CONFIG_CFI|BBRPLUS|DEFAULT_TCP_CONG" out/.config
 
-          grep -E "CONFIG_LTO|CONFIG_CFI|BBRPLUS|DEFAULT_TCP_CONG|CONFIG_KSU|CONFIG_KPROBES" out/.config
-
-          $HOME/tg.sh "⚙️ Config selesai (LTO: ${{ inputs.lto }}, TCP: ${{ inputs.tcp_cong }}, KSUN: ${{ inputs.ksun }}), mulai compile..."
+          $HOME/tg.sh "⚙️ Config selesai (LTO: ${{ inputs.lto }}, TCP: ${{ inputs.tcp_cong }}), mulai compile..."
 
           # notif periodik tiap 5 menit
           ( while true; do
@@ -186,11 +168,9 @@ jobs:
           TICKER=$!
 
           START=$(date +%s)
-          # "|| RC" + pipefail: kalau make gagal, ticker tetap dimatiin
-          set -o pipefail
-          RC=0
-          make $ARGS -j$(nproc) Image.gz 2>&1 | tee ../build.log || RC=$?
-          kill $TICKER 2>/dev/null || true
+          make $ARGS -j$(nproc) Image.gz 2>&1 | tee ../build.log
+          RC=${PIPESTATUS[0]}
+          kill $TICKER 2>/dev/null
 
           END=$(date +%s)
           echo "DUR=$(( (END-START)/60 ))" >> $GITHUB_ENV
@@ -202,9 +182,7 @@ jobs:
           git clone --depth=1 https://github.com/DooPrjkt/AnyKernel3_2.git ak3
           cp kernel/out/arch/arm64/boot/Image.gz ak3/Image.gz
           cd ak3
-          KSUTAG=""
-          if [ "${{ inputs.ksun }}" != "off" ]; then KSUTAG="-KSUN"; fi
-          ZIPNAME="Kernel-${KVER}${KSUTAG}-$(date +%Y%m%d-%H%M).zip"
+          ZIPNAME="Kernel-${KVER}-$(date +%Y%m%d-%H%M).zip"
           zip -r9 ../$ZIPNAME . -x ".git*" "README.md" "*placeholder"
           echo "ZIPNAME=$ZIPNAME" >> $GITHUB_ENV
           $HOME/tg.sh "📦 Zip AnyKernel3 selesai: $ZIPNAME"
@@ -230,7 +208,6 @@ jobs:
           Clang: ${{ inputs.clang }}
           LTO: ${{ inputs.lto }}
           TCP: ${{ inputs.tcp_cong }}
-          KSUN: ${{ inputs.ksun }} $KSUVER
           Durasi: $DUR menit" \
             https://api.telegram.org/bot$TG_TOKEN/sendDocument
 
@@ -248,4 +225,3 @@ jobs:
             $HOME/tg.sh "❌ Build #${{ github.run_number }} GAGAL sebelum compile
           $RUN_URL"
           fi
-          
