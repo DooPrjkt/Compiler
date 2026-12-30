@@ -104,14 +104,15 @@ jobs:
 
       - name: Clone kernel
         run: |
-          git clone -b ${{ inputs.branch }} \
+          git clone --depth=1 -b ${{ inputs.branch }} \
             https://github.com/${{ inputs.repo }}.git kernel
           $HOME/tg.sh "📥 Clone repo selesai"
           
       - name: Clone KSU
         run: |
-         curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s
-         ${{ inputs.ksu }}
+         cd kernel && curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s
+         ${{ inputs.ksu }} \
+         $HOME/tg.sh "📥 Clone ksu selesai"
          
       - name: Build
         working-directory: kernel
