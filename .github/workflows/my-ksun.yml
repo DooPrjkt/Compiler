@@ -110,8 +110,9 @@ jobs:
           
       - name: Clone KSU
         run: |
-         ${{ inputs.ksu }} curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s
-          
+         curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s
+         ${{ inputs.ksu }}
+         
       - name: Build
         working-directory: kernel
         run: |
